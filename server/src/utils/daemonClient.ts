@@ -1,5 +1,6 @@
 import net from 'node:net';
 import { Logger } from './logger.js';
+import { getUsedPorts } from '../config/db.js';
 
 const SOCKET_ADDRESS = process.env.DAEMON_ADDRESS || '/tmp/aerocloud.sock';
 
@@ -53,5 +54,35 @@ export function releasePort(port: number): Promise<void> {
         client.on('error', (err) => {
             reject(err);
         })
+    })
+}
+
+// Reserve Ports for sync with daemon on server restarts
+export function reservePort(): Promise<void> {
+    // get used ports
+    const usedPorts = getUsedPorts().map((row: any) => row.port)
+    Logger.info(usedPorts)
+
+    return new Promise((resolve, reject) => {
+
+        const client = net.createConnection(SOCKET_ADDRESS, () => {
+            client.write(`RESERVE ${usedPorts}\n`);
+        })
+
+        // Listen for response
+        client.on('data', (data) => {
+            const response = data.toString().trim()
+            if (response == "OK") {
+                resolve();
+            } else {
+                reject(new Error('Failed to release PORT'));
+            }
+            client.end();
+        })
+
+        client.on('error', (err) => {
+            reject(err);
+        })
+
     })
 }

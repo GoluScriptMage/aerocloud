@@ -20,6 +20,7 @@ import { linkRepo } from "./routes/linkRepo.js";
 import { webhookRoutes } from "./routes/webhookRoute.js";
 import { ensureNetworkMode } from "./utils/helper.js";
 import docker from "./config/docker.js";
+import { reservePort } from "./utils/daemonClient.js";
 
 dotenv.config();
 const app = express();
@@ -87,6 +88,7 @@ const PORT = process.env.SERVER_PORT || 3000;
 runPreflight().then(async () => {
     await ensureNetworkMode();
     app.listen(PORT, () => {
+        reservePort() // Reserve Used ports on daemon 
         Logger.system("Server running on port " + PORT);
     });
 }).catch((err) => {

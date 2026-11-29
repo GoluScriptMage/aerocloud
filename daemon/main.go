@@ -60,6 +60,24 @@ func lease() int {
 	return -1
 }
 
+// For Hyrdating the Occupied ports from DB on server Restarts
+func reserveBatch(ports []int) {
+	fmt.Println("Started Hydration of DB Ports...", ports)
+
+	mu.Lock()
+	defer mu.Unlock()
+
+	for _, port := range ports {
+		offSet := port - 4000
+		if offSet < 0 || offSet/64 >= len(bitSet) {
+			continue
+		} else {
+			bitSet[offSet/64] |= (1 << (offSet % 64))
+			fmt.Println("Reserved Port: ", offSet)
+		}
+	}
+}
+
 // ex. `RELEASE 4001`
 func release(port int) {
 	offSet := port - 4000
@@ -107,6 +125,23 @@ func handleConnection(conn net.Conn) {
 
 			}
 			fmt.Fprintln(conn, "ERR_INVALID_PORT")
+		case "RESERVE":
+			if len(parts) > 1 && parts[1] != "" {
+				rawPorts := strings.Split(parts[1], ",")
+				fmt.Println("Logging the rawPorts ",rawPorts[0]," Parts :", parts[1])
+
+				ports := make([]int, 0, len(rawPorts))
+				for _, pStr := range rawPorts {
+					port, err := strconv.Atoi(strings.TrimSpace(pStr))
+
+					if err == nil {
+						ports = append(ports, port)
+					}
+				}
+				reserveBatch(ports)
+				fmt.Fprintln(conn, "OK")
+
+			}
 		default:
 			fmt.Fprintln(conn, "ERR_UNKNOWN_CMD")
 		}
