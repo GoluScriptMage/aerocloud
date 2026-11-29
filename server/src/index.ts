@@ -13,7 +13,7 @@ import { destroyContainer, stopContainer } from "./routes/stopContainer.js";
 import { getCrashLogs } from "./routes/logs.js";
 import { authRoutes } from "./routes/auth.js";
 import dotenv from "dotenv";
-import { authenticateUserMiddleware } from "./utils/middleware.js";
+import { authenticateUserMiddleware, dockerPingMiddleWare } from "./utils/middleware.js";
 import { blockListGuard } from "./utils/blockListGuard.js";
 import { globalRateLimiter } from "./utils/rateLimiter.js";
 import { linkRepo } from "./routes/linkRepo.js";
@@ -45,6 +45,8 @@ webhookRoutes(app);
 app.use(authenticateUserMiddleware);
 
 // Protected routes (authentication required)
+app.use(["/deploy", "/list", "/stop", "/destroy", "/logs"], dockerPingMiddleWare); // Apply Docker ping middleware to these routes
+
 deployRoutes(app);
 listDeployments(app);
 stopContainer(app);

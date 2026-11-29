@@ -141,6 +141,9 @@ export async function deployFromGitTarball(
                 PortBindings: {
                     "3000/tcp": [{ HostPort: dockerPort.toString() }],
                 },
+                RestartPolicy: {
+                    Name: "unless-stopped"
+                },
 
                 // New Sovereign Sandboxing
                 NetworkMode: "aerocloud-net", // Dedicated Network mode

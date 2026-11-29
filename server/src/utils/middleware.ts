@@ -3,6 +3,7 @@ import { Logger } from './logger.js';
 import { getUserByApiKey, hashApiKey } from '../config/db.js';
 import { secureCompare } from './security.js';
 import { generateApiKey } from '../config/db.js';
+import docker from '../config/docker.js';
 
 export interface AuthenticatedRequest extends Request {
     user?: {
@@ -53,4 +54,15 @@ export function authenticateUserMiddleware(req: Request, res: Response, next: Ne
     (req as AuthenticatedRequest).user = user as any; // Attach user info to the request object
     next();
 
+}
+
+// Docker ping Middleware
+export async function dockerPingMiddleWare(req: Request, res: Response, next: NextFunction) {
+    try {
+        await docker.ping();
+        next();
+    } catch (error) {
+        Logger.error("Docker is not running or not accessible");
+        return res.status(503).json({ status: 'error', message: 'Docker is not running or not accessible' });
+    }
 }

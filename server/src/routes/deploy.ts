@@ -189,6 +189,7 @@ export function deployRoutes(app: express.Express) {
                                     MemorySwap: 1024 * 1024 * 1024, // 1GB (disk swap + memory)
                                     NanoCpus: 1 * 1e9, // 1 CPU
                                     PortBindings: portBindings,
+                                    RestartPolicy: { Name: "unless-stopped" }, // Auto-deploy on exit by system crash or by some problem
 
 
                                     // New Soverign Sandboxing
