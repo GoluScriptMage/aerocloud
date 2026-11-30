@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -112,6 +114,40 @@ func (rl *RateLimiter) Allow(ip string) (bool, int) {
 		retryAfter = 1
 	}
 	return false, retryAfter
+}
+
+// Extract IP Address from Request
+func extractClientIP(r *http.Request) string {
+	// CloudFlared Ip Address
+	if cfIp := r.Header.Get("CF-Connecting-IP"); cfIp != "" {
+		return cfIp
+	}
+
+	// Standard Proxy Header (MainIp, proxy1, proxy2)
+	if xff := r.Header.Get("X-Forwaded-FOR"); xff != "" {
+		return strings.TrimSpace(strings.Split(xff, ",")[0])
+	}
+
+	// Local Testing
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return ip
+}
+
+// RateLimiter MiddleWare
+func RateLimitMiddleware(rl *RateLimiter, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ip := extractClientIP(r)
+		allowed, retryAfter := rl.Allow(ip)
+		if !allowed {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			http.Error(w, "429 Too Many Requests", http.StatusTooManyRequests)
+			return
+		}
+		next(w, r)
+	}
 }
 
 // Thread-safe write
@@ -254,8 +290,10 @@ func main() {
 	}()
 
 	// 3. Proxy Mux for Data Plane
+	// 1- burst capacity, 2 req/sec refill
+	rl := intitializeRateLimiter(10, 2)
 	proxyMux := http.NewServeMux()
-	proxyMux.HandleFunc("/", table.ProxyHandler)
+	proxyMux.HandleFunc("/", RateLimitMiddleware(rl, table.ProxyHandler))
 
 	// 4. Start the proxy server
 	fmt.Println("Proxy server running on port :8080")
