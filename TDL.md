@@ -47,3 +47,9 @@ Day 24 - Fixed the port release problem
 Day 25 - Implemented the docker network mode and also added the network mode check in the server start
 Day 26 - Implemented the proxy server and also added the proxy check in the server start
 Day 27 - Implemented the delete routeMappning for rollabck container and also added proxy route mapping for git link container
+Day 28 - Implemented build failure rollback & system preflight check
+Day 29 - Add dev.sh orchestrator and updated README with go daemon proxy and others
+Day 30 - Implement Reserve Port hydration on server boot and docker ping guard
+Day 31 - Add Per IP token bucket list & Rate Limiter
+Day 32 - add `aerocloud list --live` command for live container telemetry
+Day 33 - Removed hardcoded server url & ports and addded dynamic port builder in cli & server

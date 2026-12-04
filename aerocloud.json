@@ -1,7 +1,0 @@
-{
-    "name": "aerocloud",
-    "publish": ".",
-    "buildCommand": "",
-    "repo": "GoluScriptMage/aerocloud",
-    "branch": "master"
-}
