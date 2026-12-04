@@ -14,7 +14,14 @@ import (
 var bitSet [1000]uint64
 var mu sync.Mutex
 
-const socketPath = "/tmp/aerocloud.sock" // Machine root socket path
+var socketPath = getSocketPath() // Machine root socket path
+
+func getSocketPath() string {
+	if s := os.Getenv("DAEMON_ADDRESS"); s != "" {
+		return s
+	}
+	return "/tmp/aerocloud.sock"
+}
 
 func main() {
 	// 1. Remove the socket if old exists

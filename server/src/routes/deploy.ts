@@ -17,6 +17,7 @@ import { deployRateLimiter } from "../utils/rateLimiter.js";
 import { leasePort, releasePort } from "../utils/daemonClient.js";
 import { getExposedPort, normalizeEnv, formatEnvForDocker } from "../utils/helper.js";
 import { encryptAccessToken, decryptAccessToken } from "../utils/security.js";
+import { getProxyAdminUrl } from "../utils/urlBuilder.js";
 
 export function rollbackDeployment(targetDir: string, subDomain: string, userId: string) {
 
@@ -24,7 +25,7 @@ export function rollbackDeployment(targetDir: string, subDomain: string, userId:
         // Delete the deployment record from the database 
         deleteDeployment(subDomain, userId);
 
-        fetch(`http://localhost:8081/routes/${subDomain}`, {
+        fetch(getProxyAdminUrl(`/routes/${subDomain}`), {
             'method': "DELETE",
             'headers': {
                 'Content-Type': 'application/json'
@@ -237,7 +238,7 @@ export function deployRoutes(app: express.Express) {
                             }
                             // 8. Add the route to the proxy server
                             try {
-                                const response = await fetch(`http://localhost:8081/routes`, {
+                                const response = await fetch(getProxyAdminUrl(`/routes`), {
                                     method: 'POST',
                                     headers: {
                                         'Content-Type': 'application/json'

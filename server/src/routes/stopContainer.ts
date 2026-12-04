@@ -5,6 +5,7 @@ import { Logger } from "../utils/logger.js";
 import { getDeployment, updateDeployment, deleteDeployment } from "../config/db.js";
 import docker from "../config/docker.js";
 import { releasePort } from "../utils/daemonClient.js";
+import { getProxyAdminUrl } from "../utils/urlBuilder.js";
 
 export function stopContainer(app: express.Express) {
 
@@ -100,7 +101,7 @@ export function destroyContainer(app: express.Express) {
             }
             // 7. Delete deployment from proxy server via admin API
             try {
-                const response = await fetch(`http://localhost:8081/routes/${subdomain}`, {
+                const response = await fetch(getProxyAdminUrl(`/routes/${subdomain}`), {
                     method: 'DELETE',
                 });
 

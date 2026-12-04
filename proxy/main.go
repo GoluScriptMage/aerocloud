@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 
@@ -153,6 +154,17 @@ func (rt *RouteTable) HealthRouteHandler(w http.ResponseWriter, r *http.Request)
 	w.Write([]byte("Proxy Server running"))
 }
 
+func getListenAddr(envKey, defaultPort string) string {
+	val := strings.TrimSpace(os.Getenv(envKey))
+	if val == "" {
+		val = defaultPort
+	}
+	if strings.HasPrefix(val, ":") {
+		return val
+	}
+	return ":" + val
+}
+
 func main() {
 	table := intitalizeRouteTable()
 	table.HydrateFromDB("../server/aerocloud.db") // Hydrate the route table from the database
@@ -163,10 +175,13 @@ func main() {
 	adminMux.HandleFunc("DELETE /routes/{subdomain}", table.DeleteRouteHandler)
 	adminMux.HandleFunc("GET /routes/health", table.HealthRouteHandler)
 
+	adminAddr := getListenAddr("PROXY_ADMIN_PORT", "8081")
+	proxyAddr := getListenAddr("PROXY_PORT", "8080")
+
 	// 2. Start the admin server in goRoutine
 	go func() {
-		fmt.Println("Admin Plane server running on port :8081")
-		if err := http.ListenAndServe(":8081", adminMux); err != nil {
+		fmt.Printf("Admin Plane server running on port %s\n", adminAddr)
+		if err := http.ListenAndServe(adminAddr, adminMux); err != nil {
 			log.Fatalf("Admin server failed: %v", err)
 		}
 	}()
@@ -178,8 +193,8 @@ func main() {
 	proxyMux.HandleFunc("/", RateLimitMiddleware(rl, table.ProxyHandler))
 
 	// 4. Start the proxy server
-	fmt.Println("Proxy server running on port :8080")
-	if err := http.ListenAndServe(":8080", proxyMux); err != nil {
+	fmt.Printf("Proxy server running on port %s\n", proxyAddr)
+	if err := http.ListenAndServe(proxyAddr, proxyMux); err != nil {
 		log.Fatalf("Proxy server failed: %v", err)
 	}
 }

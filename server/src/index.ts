@@ -18,6 +18,7 @@ import { blockListGuard } from "./utils/blockListGuard.js";
 import { globalRateLimiter } from "./utils/rateLimiter.js";
 import { linkRepo } from "./routes/linkRepo.js";
 import { webhookRoutes } from "./routes/webhookRoute.js";
+import { DAEMON_SOCKET, getProxyAdminUrl } from "./utils/urlBuilder.js";
 import { ensureNetworkMode } from "./utils/helper.js";
 import docker from "./config/docker.js";
 import { reservePort } from "./utils/daemonClient.js";
@@ -69,17 +70,17 @@ async function runPreflight() {
     }
 
 
-    if (!fs.existsSync("/tmp/aerocloud.sock")) {
-        Logger.warn(`Aerocloud socket not found at /tmp/aerocloud.sock. Port leasing will fail until daemon starts.`);
+    if (!fs.existsSync(DAEMON_SOCKET)) {
+        Logger.warn(`Aerocloud socket not found at ${DAEMON_SOCKET}. Port leasing will fail until daemon starts.`);
     } else {
-        Logger.system(`Aerocloud socket found at /tmp/aerocloud.sock.`);
+        Logger.system(`Aerocloud socket found at ${DAEMON_SOCKET}.`);
     }
     // Check if Proxy server running
     try {
-        await fetch("http://127.0.0.1:8081");
-        Logger.system(`Proxy server (:8081) is running and reachable.`);
+        await fetch(getProxyAdminUrl());
+        Logger.system(`Proxy server (${getProxyAdminUrl()}) is running and reachable.`);
     } catch (error) {
-        Logger.warn(`Proxy server (:8081) is not reachable: ${(error as Error).message}`);
+        Logger.warn(`Proxy server (${getProxyAdminUrl()}) is not reachable: ${(error as Error).message}`);
     }
 }
 

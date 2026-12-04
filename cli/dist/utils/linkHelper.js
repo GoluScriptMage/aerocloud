@@ -5,6 +5,7 @@ import { execSync } from "node:child_process";
 import { Logger } from "./logger.js";
 import { getToken } from "./authHelper.js";
 import { initConfigFile, readConfigFile, writeConfigFile } from "./configHelper.js";
+import { getApiUrl } from "./urlBuilder.js";
 function getLocalGitRepo() {
     try {
         const remoteUrl = execSync("git config --get remote.origin.url", { encoding: "utf-8", stdio: ["pipe", "pipe", "ignore"] }).trim();
@@ -39,7 +40,7 @@ export async function linkHelper() {
             "User-Agent": "AeroCloud-CLI"
         }
     });
-    const aerocloudResponse = fetch("http://localhost:3000/projects", {
+    const aerocloudResponse = fetch(getApiUrl("/projects"), {
         method: "GET",
         headers: {
             Authorization: `Bearer ${apiKey}`
@@ -143,7 +144,7 @@ export async function linkHelper() {
     });
     // Step 6: Sync link with AeroCloud Server Database
     try {
-        const serverLinkResponse = await fetch("http://localhost:3000/projects/link", {
+        const serverLinkResponse = await fetch(getApiUrl("/projects/link"), {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",

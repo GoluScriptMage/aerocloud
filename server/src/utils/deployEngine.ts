@@ -11,6 +11,7 @@ import { Logger } from "./logger.js";
 import { sanitizeSubDomain } from "./security.js";
 import { rollbackDeployment } from "../routes/deploy.js";
 import { leasePort, releasePort } from "./daemonClient.js";
+import { getAppUrl, getProxyAdminUrl } from "./urlBuilder.js";
 
 export interface DeployFromGitOptions {
     subDomain: string;
@@ -158,7 +159,7 @@ export async function deployFromGitTarball(
 
         // 8.1 Register the route with the proxy server
         try {
-            const response = await fetch(`http://localhost:8081/routes`, {
+            const response = await fetch(getProxyAdminUrl(`/routes`), {
                 'method': 'POST',
                 'headers': {
                     'Content-Type': 'application/json'
@@ -223,7 +224,7 @@ export async function deployFromGitTarball(
 
         return {
             port: dockerPort,
-            url: `http://${subDomain}.localhost:8080`,
+            url: getAppUrl(subDomain),
             containerId: container.id
         };
     } catch (containerErr) {

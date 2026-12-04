@@ -13,6 +13,7 @@ import { getToken, saveToken } from "./utils/authHelper.js";
 import { linkHelper } from "./utils/linkHelper.js";
 import { checkEnvFileExists, readEnvFile } from "./utils/envHelper.js";
 import { renderDeploymentTable, renderDeploymentLiveTelemetry } from "./utils/helper.js";
+import { AUTH_CALLBACK_PORT, getApiUrl, getAppUrl } from "./utils/urlBuilder.js";
 const program = new Command();
 program
     .name("aerocloud")
@@ -103,7 +104,7 @@ program
     // 5. Send POST request
     let response;
     try {
-        response = await fetch("http://localhost:3000/deploy", {
+        response = await fetch(getApiUrl("/deploy"), {
             method: 'POST',
             body: formData,
             headers: {
@@ -146,7 +147,7 @@ program
                     const elapsed = deployTimer();
                     deploymentSucceeded = true;
                     Logger.success(`Deployment successful! [subdomain: ${parsedLine.subDomain}]`, elapsed);
-                    console.log(`\n  ${chalk.cyan("🌐 Live URL:")} ${chalk.underline.bold(`http://${parsedLine.subDomain}.localhost:8080`)}\n`);
+                    console.log(`\n  ${chalk.cyan("🌐 Live URL:")} ${chalk.underline.bold(getAppUrl(parsedLine.subDomain))}\n`);
                 }
                 else {
                     deploymentFailed = true;
@@ -194,7 +195,7 @@ program
     }
     let response;
     try {
-        response = await fetch("http://localhost:3000/list", {
+        response = await fetch(getApiUrl("/list"), {
             method: "GET",
             headers: {
                 'Authorization': `Bearer ${apiKey}`
@@ -243,7 +244,7 @@ program
     Logger.step(`Stopping deployment '${subdomain}'...`);
     let response;
     try {
-        response = await fetch(`http://localhost:3000/stop/${subdomain}`, {
+        response = await fetch(getApiUrl(`/stop/${subdomain}`), {
             method: "GET",
             headers: {
                 'Authorization': `Bearer ${apiKey}`
@@ -284,7 +285,7 @@ program
     Logger.step(`Destroying deployment '${subdomain}'...`);
     let response;
     try {
-        response = await fetch(`http://localhost:3000/destroy/${subdomain}`, {
+        response = await fetch(getApiUrl(`/destroy/${subdomain}`), {
             method: "GET",
             headers: {
                 'Authorization': `Bearer ${apiKey}`
@@ -327,7 +328,7 @@ program
         Logger.step(`Fetching logs for deployment '${subdomain}'...`);
         let response;
         try {
-            response = await fetch(`http://localhost:3000/deployments/${subdomain}/logs`, {
+            response = await fetch(getApiUrl(`/deployments/${subdomain}/logs`), {
                 method: "GET",
                 headers: {
                     "Authorization": `Bearer ${apiKey}`
@@ -358,7 +359,7 @@ program
     Logger.step(`Connecting to live log stream for '${subdomain}'...`);
     let response;
     try {
-        response = await fetch(`http://localhost:3000/deployments/${subdomain}/logs?follow=true`, {
+        response = await fetch(getApiUrl(`/deployments/${subdomain}/logs?follow=true`), {
             method: "GET",
             headers: {
                 "Authorization": `Bearer ${apiKey}`
@@ -433,14 +434,15 @@ program
         Logger.error("Failed to start local auth callback server", err.message);
         process.exit(1);
     });
-    server.listen(3001, () => {
+    server.listen(AUTH_CALLBACK_PORT, () => {
+        const authUrl = getApiUrl(`/auth/github?port=${AUTH_CALLBACK_PORT}`);
         Logger.step("Opening browser for GitHub authentication...");
-        exec(`open http://localhost:3000/auth/github?port=3001`, (err) => {
+        exec(`open ${authUrl}`, (err) => {
             if (err) {
-                Logger.warn("Could not open browser automatically. Please visit: http://localhost:3000/auth/github?port=3001");
+                Logger.warn(`Could not open browser automatically. Please visit: ${authUrl}`);
             }
         });
-        Logger.step("Waiting for authentication callback on port 3001...");
+        Logger.step(`Waiting for authentication callback on port ${AUTH_CALLBACK_PORT}...`);
     });
 });
 // 8. link command

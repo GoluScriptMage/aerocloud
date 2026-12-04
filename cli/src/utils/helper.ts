@@ -1,4 +1,5 @@
 import { Logger } from "./logger.js";
+import { getApiUrl, getAppUrl } from "./urlBuilder.js";
 
 // Print a table of deployments with their status, port, CPU, memory usage, and URL.
 export function renderDeploymentTable(deployments: any[]) {
@@ -28,7 +29,7 @@ export function renderDeploymentTable(deployments: any[]) {
         const port = dep.port ? String(dep.port) : "-";
         const memory = dep.memoryUsage && dep.memoryUsage !== "" ? dep.memoryUsage : "N/A";
         const cpu = dep.cpuUsage && dep.cpuUsage !== "" && dep.cpuUsage !== "N/A" ? `${dep.cpuUsage}%` : "N/A";
-        const url = `http://${subdomain}.localhost:8080`;
+        const url = getAppUrl(subdomain);
         return [subdomain, status, port, cpu, memory, url];
     });
 
@@ -52,7 +53,7 @@ export async function renderDeploymentLiveTelemetry(options: { live: boolean, ap
 
     while (running) {
         try {
-            const deployments = await fetch("http://localhost:3000/list", {
+            const deployments = await fetch(getApiUrl("/list"), {
                 method: "GET",
                 headers: {
                     "Content-Type": "application/json",
