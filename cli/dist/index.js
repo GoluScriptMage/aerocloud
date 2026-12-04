@@ -12,6 +12,7 @@ import { exec } from "node:child_process";
 import { getToken, saveToken } from "./utils/authHelper.js";
 import { linkHelper } from "./utils/linkHelper.js";
 import { checkEnvFileExists, readEnvFile } from "./utils/envHelper.js";
+import { renderDeploymentTable, renderDeploymentLiveTelemetry } from "./utils/helper.js";
 const program = new Command();
 program
     .name("aerocloud")
@@ -175,15 +176,22 @@ program
 // 3. list command
 program
     .command("list")
+    .option("-l, --live", "Show live Container telemetry data (CPU, Memory, Port)")
     .description("List all deployments")
-    .action(async () => {
+    .action(async (options) => {
     const auth = getToken(false);
     const apiKey = auth?.apiKey;
     if (!apiKey) {
         Logger.error("Authentication required. Please run 'aerocloud auth' to authenticate.");
         process.exit(1);
     }
-    Logger.step("Fetching deployments list from AeroCloud...");
+    if (options.live) {
+        await renderDeploymentLiveTelemetry({ live: true, apiKey: apiKey });
+        return;
+    }
+    else {
+        Logger.step("Fetching deployments list from AeroCloud...");
+    }
     let response;
     try {
         response = await fetch("http://localhost:3000/list", {
@@ -214,37 +222,8 @@ program
         Logger.step("No deployments found.");
         return;
     }
-    Logger.header("Active Deployments");
-    const headers = ["SUBDOMAIN", "STATUS", "PORT", "CPU", "MEMORY", "URL"];
-    const rows = deployments.map((dep) => {
-        const subdomain = dep.subdomain || "unknown";
-        let status = "unknown";
-        if (dep.containerStatus && dep.containerStatus !== "Down" && dep.containerStatus !== "N/A") {
-            status = dep.containerStatus;
-        }
-        else if (dep.status) {
-            status = dep.status;
-        }
-        else if (dep.containerStatus) {
-            status = dep.containerStatus;
-        }
-        const lowerStatus = status.toLowerCase();
-        if (lowerStatus === "running" || lowerStatus === "deployed") {
-            status = `● ${status}`;
-        }
-        else if (lowerStatus === "crashed" || lowerStatus === "failed" || lowerStatus === "error" || lowerStatus === "down" || lowerStatus === "exited") {
-            status = `○ ${status}`;
-        }
-        else if (lowerStatus === "stopped" || lowerStatus === "paused" || lowerStatus === "deploying") {
-            status = `◐ ${status}`;
-        }
-        const port = dep.port ? String(dep.port) : "-";
-        const memory = dep.memoryUsage && dep.memoryUsage !== "" ? dep.memoryUsage : "N/A";
-        const cpu = dep.cpuUsage && dep.cpuUsage !== "" && dep.cpuUsage !== "N/A" ? `${dep.cpuUsage}%` : "N/A";
-        const url = `http://${subdomain}.localhost:8080`;
-        return [subdomain, status, port, cpu, memory, url];
-    });
-    Logger.table(headers, rows);
+    // Print the deployments table
+    renderDeploymentTable(deployments);
 });
 // 4. stop command
 program
