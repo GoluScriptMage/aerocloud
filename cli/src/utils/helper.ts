@@ -29,7 +29,8 @@ export function renderDeploymentTable(deployments: any[]) {
         const port = dep.port ? String(dep.port) : "-";
         const memory = dep.memoryUsage && dep.memoryUsage !== "" ? dep.memoryUsage : "N/A";
         const cpu = dep.cpuUsage && dep.cpuUsage !== "" && dep.cpuUsage !== "N/A" ? `${dep.cpuUsage}%` : "N/A";
-        const url = getAppUrl(subdomain);
+        const baseUrl = getAppUrl(subdomain);
+        const url = dep.customDomain ? `${baseUrl} | https://${dep.customDomain}` : baseUrl;
         return [subdomain, status, port, cpu, memory, url];
     });
 

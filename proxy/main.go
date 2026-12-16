@@ -23,8 +23,9 @@ type RouteTable struct {
 
 // Struct for AddRouteRequest
 type AddRouteRequest struct {
-	SubDomain string `json:"subDomain"`
-	Port      int    `json:"port"`
+	SubDomain    string `json:"subDomain"`
+	CustomDomain string `json:"customDomain"`
+	Port         int    `json:"port"`
 }
 
 // Intitialize the route table
@@ -35,35 +36,53 @@ func intitalizeRouteTable() *RouteTable {
 }
 
 // Thread-safe write
-func (rt *RouteTable) Set(subDomain string, port int) {
+func (rt *RouteTable) Set(key string, port int) {
+	key = strings.ToLower(strings.TrimSpace(key))
+	if key == "" || port <= 0 {
+		return
+	}
+
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
-	rt.routes[subDomain] = port
+	rt.routes[key] = port
 }
 
 // Thread-safe read
-func (rt *RouteTable) Get(subDomain string) (int, bool) {
+func (rt *RouteTable) Get(key string) (int, bool) {
+	key = strings.ToLower(strings.TrimSpace(key))
+	if key == "" {
+		return 0, false
+	}
+
 	rt.mu.RLock()
 	defer rt.mu.RUnlock()
-	port, ok := rt.routes[subDomain]
+	port, ok := rt.routes[key]
 	return port, ok
 }
 
 // Thread-safe delete
-func (rt *RouteTable) Delete(subDomain string) {
+func (rt *RouteTable) Delete(key string) {
+	key = strings.ToLower(strings.TrimSpace(key))
+	if key == "" {
+		return
+	}
+
 	rt.mu.Lock()
 	defer rt.mu.Unlock()
-	delete(rt.routes, subDomain)
+	delete(rt.routes, key)
 }
 
 // Handle the request and proxy it to the appropriate port based on the subdomain
 func (rt *RouteTable) ProxyHandler(w http.ResponseWriter, r *http.Request) {
 
 	// Step A: Get the subdomain from the request
-	subDomain := strings.Split(r.Host, ".")[0]
+	host := strings.ToLower(strings.Split(r.Host, ":")[0])
+	port, exists := rt.Get(host)
+	if !exists {
+		subDomain := strings.Split(host, ".")[0]
+		port, exists = rt.Get(subDomain)
+	}
 
-	// Step B: Get the port from the route table & check if it exists
-	port, exists := rt.Get(subDomain)
 	if !exists {
 		http.Error(w, "Subdomain not found", http.StatusNotFound)
 		return
@@ -91,7 +110,7 @@ func (rt *RouteTable) HydrateFromDB(dbPath string) error {
 
 	defer db.Close()
 
-	rows, err := db.Query("SELECT subdomain, port FROM deployments WHERE port IS NOT NULL")
+	rows, err := db.Query("SELECT subdomain, customDomain, port FROM deployments WHERE port IS NOT NULL")
 	if err != nil {
 		return err
 	}
@@ -100,12 +119,16 @@ func (rt *RouteTable) HydrateFromDB(dbPath string) error {
 	// rows.next() is actually a loop that iterates the rows & return true till it ends
 	for rows.Next() {
 		var subDomain string
+		var customDomain sql.NullString
 		var port int
 
-		if err := rows.Scan(&subDomain, &port); err != nil {
+		if err := rows.Scan(&subDomain, &customDomain, &port); err != nil {
 			continue // Skip this row if there's an error
 		}
 		rt.Set(subDomain, port)
+		if customDomain.Valid {
+			rt.Set(customDomain.String, port)
+		}
 		fmt.Printf("Hydrated route: %s -> %d\n", subDomain, port)
 	}
 
@@ -122,28 +145,34 @@ func (rt *RouteTable) AddRouteHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Printf("Adding route: %s -> %d\n", req.SubDomain, req.Port)
-
-	// Step B: Addthe route data in routeTable
-	if req.SubDomain == "" || req.Port <= 0 {
+	if (req.SubDomain == "" && req.CustomDomain == "") || req.Port <= 0 {
 		http.Error(w, "Invalid subdomain or port", http.StatusBadRequest)
 		return
 	}
-	rt.Set(req.SubDomain, req.Port)
+
+	if req.SubDomain != "" {
+		fmt.Printf("Adding route: %s -> %d\n", req.SubDomain, req.Port)
+		rt.Set(req.SubDomain, req.Port)
+	}
+	if req.CustomDomain != "" {
+		fmt.Printf("Adding custom domain route: %s -> %d\n", req.CustomDomain, req.Port)
+		rt.Set(req.CustomDomain, req.Port)
+	}
+	fmt.Println(rt.routes)
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte("Route added successfully"))
 }
 
-// GET /routes/{subdomain}
+// GET /routes/{key}
 func (rt *RouteTable) DeleteRouteHandler(w http.ResponseWriter, r *http.Request) {
 	// Step A: Extract the subdomain from the url path & check if it exists
-	subDomain := r.PathValue("subdomain")
-	if subDomain == "" {
+	key := r.PathValue("key")
+	if key == "" {
 		http.Error(w, "Subdomain not provided", http.StatusBadRequest)
 		return
 	}
 
-	rt.Delete(subDomain)
+	rt.Delete(key)
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Route deleted successfully"))
@@ -172,7 +201,7 @@ func main() {
 	// 1. Admin Mux for Control Plane
 	adminMux := http.NewServeMux()
 	adminMux.HandleFunc("POST /routes", table.AddRouteHandler)
-	adminMux.HandleFunc("DELETE /routes/{subdomain}", table.DeleteRouteHandler)
+	adminMux.HandleFunc("DELETE /routes/{key}", table.DeleteRouteHandler)
 	adminMux.HandleFunc("GET /routes/health", table.HealthRouteHandler)
 
 	adminAddr := getListenAddr("PROXY_ADMIN_PORT", "8081")

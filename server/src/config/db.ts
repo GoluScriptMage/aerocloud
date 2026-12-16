@@ -24,6 +24,7 @@ db.exec(`
     
     CREATE TABLE IF NOT EXISTS deployments (
         subdomain TEXT PRIMARY KEY,
+        customDomain TEXT UNIQUE NULL,
         containerId TEXT NULL,
         port INTEGER NULL,
         status TEXT,
@@ -51,7 +52,16 @@ db.exec(`
 
     CREATE INDEX IF NOT EXISTS idx_projects_userId ON projects(userId);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_repoFullName ON projects(repoFullName) WHERE repoFullName IS NOT NULL;
-`)
+`);
+
+// Safe migration for pre-existing aerocloud.db files missing customDomain
+const deploymentCols = db.prepare("PRAGMA table_info(deployments)").all() as Array<{ name: string }>;
+if (!deploymentCols.some((c) => c.name === "customDomain")) {
+    db.exec(`
+        ALTER TABLE deployments ADD COLUMN customDomain TEXT;
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_deployments_customDomain ON deployments(customDomain) WHERE customDomain IS NOT NULL;
+    `);
+}
 
 
 // Function to save or update user 

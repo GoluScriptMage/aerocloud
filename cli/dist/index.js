@@ -457,4 +457,58 @@ program
     }
     await linkHelper();
 });
+// 9. Custom Domain add command
+program
+    .command("custom-domain <app> <customDomain>")
+    .description("Add a custom domain to your existing deployment")
+    .action(async (app, customDomain) => {
+    // Get the auth
+    const auth = getToken(false);
+    if (!auth?.apiKey) {
+        Logger.error("Authentication required. Please run 'aerocloud auth' to authenticate.");
+        process.exit(1);
+    }
+    // Validate inputs
+    if (!app || !app.trim()) {
+        Logger.error("App subdomain is required.");
+        process.exit(1);
+    }
+    if (!customDomain || !customDomain.trim()) {
+        Logger.error("Custom domain is required.");
+        process.exit(1);
+    }
+    Logger.step(`Adding custom domain '${customDomain}' to deployment '${app}'...`);
+    let response;
+    try {
+        response = await fetch(getApiUrl(`/custom-domain`), {
+            method: "POST",
+            headers: {
+                'Authorization': `Bearer ${auth.apiKey}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ subdomain: app, customDomain })
+        });
+    }
+    catch (err) {
+        Logger.error(`Could not reach server to add custom domain '${customDomain}'`, err.message);
+        process.exit(1);
+    }
+    if (!response.ok) {
+        const errorMsg = await parseServerError(response);
+        Logger.error(`Failed to add custom domain '${customDomain}'`, errorMsg);
+        process.exit(1);
+    }
+    const data = await response.json().catch(() => ({}));
+    if (data.error) {
+        Logger.error(`Failed to add custom domain '${customDomain}'`, data.error);
+        process.exit(1);
+    }
+    Logger.success(data.message || `Custom domain '${customDomain}' added successfully to deployment '${app}'.`);
+    if (data.dnsVerified) {
+        Logger.info(`DNS verified: '${data.customDomain || customDomain}' is resolving.`);
+    }
+    else if (data.cnameTarget) {
+        Logger.warn(`DNS pending: Point CNAME '${data.customDomain || customDomain}' -> '${data.cnameTarget}' (Proxied ON).`);
+    }
+});
 program.parse(process.argv);

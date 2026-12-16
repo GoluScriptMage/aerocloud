@@ -22,6 +22,7 @@ import { DAEMON_SOCKET, getProxyAdminUrl } from "./utils/urlBuilder.js";
 import { ensureNetworkMode } from "./utils/helper.js";
 import docker from "./config/docker.js";
 import { reservePort } from "./utils/daemonClient.js";
+import { addCustomDomain } from "./routes/customDomain.js";
 
 dotenv.config();
 const app = express();
@@ -55,6 +56,7 @@ stopContainer(app);
 destroyContainer(app);
 getCrashLogs(app);
 linkRepo(app);
+addCustomDomain(app);
 
 // Function for runnnig checks for server 
 async function runPreflight() {

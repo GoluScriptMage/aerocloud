@@ -7,6 +7,7 @@ import { Logger } from "../utils/logger.js";
 
 type DeploymentWithContainerInfo = {
     subdomain: string;
+    customDomain?: string | null;
     port: number | null;
     status: string;
     createdAt: string;
@@ -31,6 +32,7 @@ export function listDeployments(app: express.Express) {
                     // 2b. Base Info for each deployment
                     const baseInfo = {
                         subdomain: dep.subdomain,
+                        customDomain: dep.customDomain ?? null,
                         port: dep.port,
                         status: dep.status,
                         createdAt: dep.createdAt,
