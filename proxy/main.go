@@ -127,7 +127,11 @@ func (rt *RouteTable) HydrateFromDB(dbPath string) error {
 		}
 		rt.Set(subDomain, port)
 		if customDomain.Valid {
-			rt.Set(customDomain.String, port)
+			cd := strings.ToLower(strings.TrimSpace(customDomain.String))
+			rt.Set(cd, port)
+			if cd != "" && !strings.HasPrefix(cd, "www.") {
+				rt.Set("www."+cd, port)
+			}
 		}
 		fmt.Printf("Hydrated route: %s -> %d\n", subDomain, port)
 	}
@@ -155,8 +159,12 @@ func (rt *RouteTable) AddRouteHandler(w http.ResponseWriter, r *http.Request) {
 		rt.Set(req.SubDomain, req.Port)
 	}
 	if req.CustomDomain != "" {
-		fmt.Printf("Adding custom domain route: %s -> %d\n", req.CustomDomain, req.Port)
-		rt.Set(req.CustomDomain, req.Port)
+		cd := strings.ToLower(strings.TrimSpace(req.CustomDomain))
+		fmt.Printf("Adding custom domain route: %s -> %d\n", cd, req.Port)
+		rt.Set(cd, req.Port)
+		if cd != "" && !strings.HasPrefix(cd, "www.") {
+			rt.Set("www."+cd, req.Port)
+		}
 	}
 	fmt.Println(rt.routes)
 	w.WriteHeader(http.StatusCreated)
@@ -173,6 +181,9 @@ func (rt *RouteTable) DeleteRouteHandler(w http.ResponseWriter, r *http.Request)
 	}
 
 	rt.Delete(key)
+	if strings.Contains(key, ".") && !strings.HasPrefix(key, "www.") {
+		rt.Delete("www." + key)
+	}
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Route deleted successfully"))
