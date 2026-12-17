@@ -11,16 +11,18 @@
 </p>
 
 <p align="center">
+  <a href="https://golu.dev">Live Demo (golu.dev)</a> ·
   <a href="#01--visual-tour">01 Visual Tour</a> ·
   <a href="#02--features">02 Features</a> ·
   <a href="#03--architecture">03 Architecture</a> ·
   <a href="#04--cli-commands">04 CLI</a> ·
   <a href="#05--benchmarks">05 Benchmarks</a> ·
   <a href="#06--install--self-host">06 Install</a> ·
-  <a href="docs/README.md">Docs</a>
+  <a href="docs/README.md">Docs</a> ·
+  <a href="TDL.md">Build Log</a>
 </p>
 
-> **AeroCloud** is a self-hosted, CLI-driven Platform-as-a-Service (PaaS) built with **Go**, **TypeScript**, and **Docker** — deploy containerized apps, bind custom domains (with automatic `www.` alias), and stream logs on your own Linux/macOS hardware with zero cloud lock-in.
+> **AeroCloud** is a self-hosted, CLI-driven Platform-as-a-Service (PaaS) built with **Go**, **TypeScript**, and **Docker** — deploy containerized apps, bind custom domains (`golu.dev`, `*.aerohost.tech`, with automatic `www.` alias), and stream logs on your own Linux/macOS hardware with zero cloud lock-in.
 
 | Need | Cloud PaaS (Vercel / Render) | Raw Docker + Nginx | **AeroCloud** |
 | :--- | :--- | :--- | :--- |

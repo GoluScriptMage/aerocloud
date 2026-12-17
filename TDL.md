@@ -53,3 +53,11 @@ Day 30 - Implement Reserve Port hydration on server boot and docker ping guard
 Day 31 - Add Per IP token bucket list & Rate Limiter
 Day 32 - add `aerocloud list --live` command for live container telemetry
 Day 33 - Removed hardcoded server url & ports and addded dynamic port builder in cli & server
+
+## Level - 4 Complete (Go Data Plane, Custom Domains & Homelab Launch)
+
+- **Go Micro-Daemon (`daemon/`):** O(1) `[1000]uint64` bitset port allocator over `/tmp/aerocloud.sock`.
+- **Go L7 Reverse Proxy (`proxy/`):** In-memory `sync.RWMutex` route table (`1ms` p50), host-based custom domain routing, and automatic `www.` alias.
+- **Security & Secrets:** AES-256-GCM AEAD env-var encryption at rest, constant-time auth, DNS verification before custom domain bind.
+- **Homelab Production Launch:** Deployed live on Ubuntu Linux behind Cloudflare Tunnel serving **`https://golu.dev`** and **`https://opn-golu.aerohost.tech`**.
+- **CLI Packaging:** Cleaned up `cli/` for npm publish (`npm i -g aerocloud`).

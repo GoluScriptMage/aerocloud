@@ -14,3 +14,6 @@ daemon/aerod
 daemon/daemon
 proxy/aeroproxy
 
+
+.vscode/
+.DS_Store
