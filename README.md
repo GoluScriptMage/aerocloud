@@ -11,24 +11,21 @@
 </p>
 
 <p align="center">
-  <a href="https://golu.dev">Live Demo (golu.dev)</a> ·
   <a href="#01--visual-tour">01 Visual Tour</a> ·
-  <a href="#02--features">02 Features</a> ·
+  <a href="#02--why--how-it-works">02 Why &amp; How</a> ·
   <a href="#03--architecture">03 Architecture</a> ·
   <a href="#04--cli-commands">04 CLI</a> ·
   <a href="#05--benchmarks">05 Benchmarks</a> ·
-  <a href="#06--install--self-host">06 Install</a> ·
-  <a href="docs/README.md">Docs</a> ·
-  <a href="TDL.md">Build Log</a>
+  <a href="#06--install--self-host">06 Install</a>
 </p>
 
-> **AeroCloud** is a self-hosted, CLI-driven Platform-as-a-Service (PaaS) built with **Go**, **TypeScript**, and **Docker** — deploy containerized apps, bind custom domains (`golu.dev`, `*.aerohost.tech`, with automatic `www.` alias), and stream logs on your own Linux/macOS hardware with zero cloud lock-in.
+> **AeroCloud** is a self-hosted, CLI-driven PaaS built with **Go**, **TypeScript**, and **Docker** — deploy containerized apps onto your own Linux hardware, route `*.aerohost.tech` subdomains and custom domains with automatic `www.` aliasing, and stream live build/container logs without cloud lock-in.
 
 | Need | Cloud PaaS (Vercel / Render) | Raw Docker + Nginx | **AeroCloud** |
 | :--- | :--- | :--- | :--- |
 | **Deploy flow** | `git push` or proprietary CLI | Manual `build`, `run`, `nginx.conf` | **`aerocloud deploy` or GitHub webhook** |
 | **Port allocation** | Managed | Manual `-p` bookkeeping | **O(1) Go Unix-socket bitset daemon** |
-| **Routing & domains** | Managed | Hand-written proxy blocks | **In-memory Go L7 proxy + `www.` auto-alias** |
+| **Routing & domains** | Managed | Hand-written proxy blocks | **In-memory Go L7 proxy (`*.aerohost.tech` + custom)** |
 | **Secrets at rest** | Vendor-hosted | Plain `.env` files on disk | **AES-256-GCM AEAD encrypted in SQLite** |
 | **Infrastructure** | Per-seat / bandwidth bills | Your server | **Runs on your own Linux laptop / VPS** |
 
@@ -48,7 +45,7 @@ Real captures from **AeroCloud CLI** deploying containers and streaming live tel
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme/shot-list.png" alt="aerocloud list live deployment telemetry" width="100%" />
-      <p><strong>Fig. 02 — Live Telemetry &amp; Custom Domains</strong><br/><sub>Real-time CPU/memory stats and active routes serving <code>https://golu.dev</code> from the homelab Go L7 proxy.</sub></p>
+      <p><strong>Fig. 02 — Live Telemetry &amp; Custom Domains</strong><br/><sub>Real-time CPU/memory stats and active routes served through the homelab Go L7 proxy.</sub></p>
     </td>
   </tr>
 </table>
@@ -57,15 +54,21 @@ Real captures from **AeroCloud CLI** deploying containers and streaming live tel
   <img src="assets/readme/swiss-rule.svg" alt="" width="100%" />
 </p>
 
-## `02` — Features
+## `02` — Why & How It Works
 
-| # | Area | What's built in | Key surface |
-| :-: | :--- | :--- | :--- |
-| **`01`** | **Terminal & Git-Push Deploys** | Package source excluding `node_modules`/`.git`, upload with Zip-Slip & size guards, or link a repo for HMAC-SHA256 webhook auto-deploys. | `aerocloud deploy` `aerocloud link` |
-| **`02`** | **O(1) Go Port Daemon** | Background Go daemon on `/tmp/aerocloud.sock` using a `[1000]uint64` bitset to lease and release ports in `<0.1ms` without SQLite lock contention. | `daemon/` |
-| **`03`** | **Go L7 Reverse Proxy** | Dual-server Go proxy (`:8080` data, `:8081` admin) with `sync.RWMutex` route table, custom domains, and automatic `www.` alias. | `proxy/` |
-| **`04`** | **Container Sandboxing** | Isolated `aerocloud-net` bridge, `ReadonlyRootfs`, ephemeral `tmpfs` `/tmp`, cgroup caps (`512MB RAM`, `1.0 CPU`), and 1.5s boot liveness check with rollback. | `server/` |
-| **`05`** | **Encrypted Secrets** | Environment variables encrypted at rest with **AES-256-GCM AEAD** and constant-time auth checks (`crypto.timingSafeEqual`). | `.env` vault |
+### Why Build AeroCloud?
+Managed PaaS platforms charge per seat and lock workloads behind proprietary runtimes, while raw `docker run` + `nginx` forces you to manually track host ports, reload proxy configs, and leave `.env` secrets sitting in plaintext. AeroCloud was built to bridge that gap: **PaaS developer ergonomics running directly on bare-metal Linux / old laptop homelabs.**
+
+### How the Hard Parts Work
+
+1. **O(1) Port Allocation Without SQLite Contention (`daemon/`):**
+   Querying SQLite for free host ports under concurrent deploys introduces lock contention and race conditions. AeroCloud offloads port leasing to a background Go micro-daemon listening on `/tmp/aerocloud.sock`, backed by a thread-safe **`[1000]uint64` bitset** that allocates and frees container ports in **`<0.1ms`**.
+2. **In-Memory L7 Proxy & Dynamic Domain Routing (`proxy/`):**
+   Hitting disk/SQLite on every incoming HTTP request killed tail latency (`222ms` max). AeroCloud splits into a Go **data plane (`:8080`)** and **admin plane (`:8081`)** backed by an in-memory `sync.RWMutex` route table hydrated from SQLite on boot — cutting median latency to **`1.00ms` (`-75%`)**. Incoming `Host` headers resolve `<app>.aerohost.tech`, local `<app>.localhost`, and DNS-verified custom domains (with automatic `www.` aliasing).
+3. **Sandboxing, Encrypted Secrets & Self-Healing Rollbacks (`server/`):**
+   - **Ingress guards:** Zip-Slip path traversal checks, Zip-Bomb size limits, and RFC-1123 subdomain sanitization.
+   - **Secrets at rest:** `.env` variables are encrypted with **AES-256-GCM AEAD** before touching SQLite, and auth/GitHub webhooks use constant-time `crypto.timingSafeEqual` / HMAC-SHA256 verification.
+   - **Container isolation & rollback:** Workloads run on an isolated `aerocloud-net` bridge with `ReadonlyRootfs`, ephemeral `tmpfs` (`/tmp`), and cgroup caps (`512MB RAM`, `1.0 CPU`). A 1.5s liveness check automatically releases leased ports, removes proxy routes, and cleans DB state if a container crashes on boot.
 
 <p align="center">
   <img src="assets/readme/swiss-rule.svg" alt="" width="100%" />
@@ -90,11 +93,9 @@ Real captures from **AeroCloud CLI** deploying containers and streaming live tel
                          │
                          ▼
   ┌───────────────────────────┐
-  │  Go L7 Proxy (:8080/8081) │  sync.RWMutex route table + custom domain & www.
+  │  Go L7 Proxy (:8080/8081) │  sync.RWMutex route table + *.aerohost.tech & custom domains
   └───────────────────────────┘
 ```
-
-Deep dive: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 <p align="center">
   <img src="assets/readme/swiss-rule.svg" alt="" width="100%" />
@@ -106,11 +107,11 @@ Deep dive: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | :--- | :--- |
 | `aerocloud auth` | Authenticate with GitHub OAuth |
 | `aerocloud init` | Initialize `aerocloud.json` in the current project |
-| `aerocloud link` | Link a GitHub repository for webhook deploys |
+| `aerocloud link` | Link a GitHub repository for HMAC-verified webhook deploys |
 | `aerocloud deploy` | Package, build, and launch your container |
 | `aerocloud list` | List deployments with port, CPU, memory, and URLs |
 | `aerocloud logs <subdomain>` | Stream container logs |
-| `aerocloud custom-domain <app> <domain>` | Bind a custom domain + `www.` alias |
+| `aerocloud custom-domain <app> <domain>` | Verify DNS and bind a custom domain + `www.` alias |
 | `aerocloud stop <subdomain>` | Stop a running deployment |
 | `aerocloud destroy <subdomain>` | Remove container, route, and DB entry |
 
@@ -143,12 +144,17 @@ export AEROCLOUD_API_URL=http://localhost:3000
 aerocloud auth
 ```
 
-### Server & Data Plane
+### Server & Data Plane (Linux / macOS)
 
 ```bash
 git clone https://github.com/GoluScriptMage/aerocloud.git
 cd aerocloud
+
+# Install & build TypeScript services
+npm install
+npm --prefix cli install && npm --prefix cli run build
+npm --prefix server install && npm --prefix server run build
+
+# Start Go Daemon, Go Proxy, and Express Server
 ./dev.sh
 ```
-
-Full Linux/macOS self-hosting, `.env`, and Cloudflare Tunnel guide: [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md)

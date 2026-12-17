@@ -17,3 +17,5 @@ proxy/aeroproxy
 
 .vscode/
 .DS_Store
+TDL.md
+docs/
