@@ -1,51 +1,124 @@
-# ☁️ AeroCloud
+<p align="center">
+  <img src="assets/readme/swiss-hero.svg" alt="AeroCloud — Terminal-first self-hosted PaaS" width="100%" />
+</p>
 
-> **A terminal-first, self-hosted Platform-as-a-Service (PaaS) orchestrator designed to sandbox, build, and route containerized web workloads on bare-metal infrastructure with zero cloud vendor lock-in.**
+<p align="center">
+  <img src="https://img.shields.io/badge/CLI-aerocloud-e0432b?style=flat-square&labelColor=101010" alt="CLI aerocloud" />
+  <img src="https://img.shields.io/badge/Go-%3E%3D1.22-f2f1ed?style=flat-square&labelColor=101010" alt="Go >= 1.22" />
+  <img src="https://img.shields.io/badge/Node-%3E%3D20-f2f1ed?style=flat-square&labelColor=101010" alt="Node >= 20" />
+  <img src="https://img.shields.io/badge/Proxy-1ms%20p50-e0432b?style=flat-square&labelColor=101010" alt="1ms p50 proxy" />
+  <img src="https://img.shields.io/badge/License-MIT-f2f1ed?style=flat-square&labelColor=101010" alt="License MIT" />
+</p>
 
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D24.0.0-brightgreen.svg)](https://nodejs.org/)
-[![Go Version](https://img.shields.io/badge/go-%3E%3D1.22-00ADD8.svg)](https://golang.org/)
-[![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](LICENSE)
-[![Architecture: Control + Data Plane](https://img.shields.io/badge/Architecture-Control%20%2B%20Data%20Plane-blueviolet.svg)](#-architecture--internals)
+<p align="center">
+  <a href="#01--visual-tour">01 Visual Tour</a> ·
+  <a href="#02--features">02 Features</a> ·
+  <a href="#03--architecture">03 Architecture</a> ·
+  <a href="#04--cli-commands">04 CLI</a> ·
+  <a href="#05--benchmarks">05 Benchmarks</a> ·
+  <a href="#06--install--self-host">06 Install</a> ·
+  <a href="docs/README.md">Docs</a>
+</p>
 
----
+> **AeroCloud** is a self-hosted, CLI-driven Platform-as-a-Service (PaaS) built with **Go**, **TypeScript**, and **Docker** — deploy containerized apps, bind custom domains (with automatic `www.` alias), and stream logs on your own Linux/macOS hardware with zero cloud lock-in.
 
-## 🏛️ What is AeroCloud?
+| Need | Cloud PaaS (Vercel / Render) | Raw Docker + Nginx | **AeroCloud** |
+| :--- | :--- | :--- | :--- |
+| **Deploy flow** | `git push` or proprietary CLI | Manual `build`, `run`, `nginx.conf` | **`aerocloud deploy` or GitHub webhook** |
+| **Port allocation** | Managed | Manual `-p` bookkeeping | **O(1) Go Unix-socket bitset daemon** |
+| **Routing & domains** | Managed | Hand-written proxy blocks | **In-memory Go L7 proxy + `www.` auto-alias** |
+| **Secrets at rest** | Vendor-hosted | Plain `.env` files on disk | **AES-256-GCM AEAD encrypted in SQLite** |
+| **Infrastructure** | Per-seat / bandwidth bills | Your server | **Runs on your own Linux laptop / VPS** |
 
-AeroCloud is a self-hosted, CLI-driven PaaS (a local-first alternative to Vercel/Render). It lets developers deploy applications directly from their terminal or via GitHub push webhooks—automating Docker builds, port leasing, container sandboxing, and subdomain reverse proxying without Kubernetes or manual proxy configs.
+<p align="center">
+  <img src="assets/readme/swiss-rule.svg" alt="" width="100%" />
+</p>
+
+## `01` — Visual Tour
+
+Real captures from **AeroCloud CLI** deploying containers and streaming live telemetry on Ubuntu Linux.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme/shot-deploy.png" alt="aerocloud deploy streaming Docker build" width="100%" />
+      <p><strong>Fig. 01 — <code>aerocloud deploy</code></strong><br/><sub>Packages source (<code>11ms</code>), injects encrypted <code>.env</code> secrets, streams Docker build steps, and boots the container in <code>3.5s</code>.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme/shot-list.png" alt="aerocloud list live deployment telemetry" width="100%" />
+      <p><strong>Fig. 02 — Live Telemetry &amp; Custom Domains</strong><br/><sub>Real-time CPU/memory stats and active routes serving <code>https://golu.dev</code> from the homelab Go L7 proxy.</sub></p>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="assets/readme/swiss-rule.svg" alt="" width="100%" />
+</p>
+
+## `02` — Features
+
+| # | Area | What's built in | Key surface |
+| :-: | :--- | :--- | :--- |
+| **`01`** | **Terminal & Git-Push Deploys** | Package source excluding `node_modules`/`.git`, upload with Zip-Slip & size guards, or link a repo for HMAC-SHA256 webhook auto-deploys. | `aerocloud deploy` `aerocloud link` |
+| **`02`** | **O(1) Go Port Daemon** | Background Go daemon on `/tmp/aerocloud.sock` using a `[1000]uint64` bitset to lease and release ports in `<0.1ms` without SQLite lock contention. | `daemon/` |
+| **`03`** | **Go L7 Reverse Proxy** | Dual-server Go proxy (`:8080` data, `:8081` admin) with `sync.RWMutex` route table, custom domains, and automatic `www.` alias. | `proxy/` |
+| **`04`** | **Container Sandboxing** | Isolated `aerocloud-net` bridge, `ReadonlyRootfs`, ephemeral `tmpfs` `/tmp`, cgroup caps (`512MB RAM`, `1.0 CPU`), and 1.5s boot liveness check with rollback. | `server/` |
+| **`05`** | **Encrypted Secrets** | Environment variables encrypted at rest with **AES-256-GCM AEAD** and constant-time auth checks (`crypto.timingSafeEqual`). | `.env` vault |
+
+<p align="center">
+  <img src="assets/readme/swiss-rule.svg" alt="" width="100%" />
+</p>
+
+## `03` — Architecture
 
 ```text
-                                 AEROCLOUD PIPELINE
-
   $ aerocloud deploy
           │
-          ├──► 1. Smart Archive Bundle (.zip excluding node_modules/.git)
-          ├──► 2. SHA-256 Auth, Rate Limiter & Zip-Slip / Size Guards
-          ├──► 3. O(1) Port Lease via Go Micro-Daemon (/tmp/aerocloud.sock)
-          ├──► 4. Dockerfile Detection & Real-Time Chunked Build Logs
-          ├──► 5. Sandboxed Container Launch (aerocloud-net, ReadonlyRootfs, cgroups)
-          ├──► 6. 1.5s Boot Liveness Check + Automatic Rollback on Failure
-          └──► 7. Dynamic Go Reverse Proxy (:8080) & Optional HTTPS Tunnel (*.aerohost.tech)
+          ▼
+  ┌───────────────────────────┐
+  │  Express Server (:3000)   │  Auth, Zip-Slip guards, AES-256-GCM env vault
+  └─────────────┬─────────────┘
+                │
+       ┌────────┴────────┐
+       ▼                 ▼
+  ┌──────────┐    ┌──────────────┐
+  │ Go Daemon│    │   Dockerode  │  aerocloud-net bridge, ReadonlyRootfs,
+  │ (Unix)   │    │   Container  │  512MB RAM / 1.0 CPU cgroup caps
+  └──────────┘    └──────┬───────┘
+                         │
+                         ▼
+  ┌───────────────────────────┐
+  │  Go L7 Proxy (:8080/8081) │  sync.RWMutex route table + custom domain & www.
+  └───────────────────────────┘
 ```
 
----
+Deep dive: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
-## ✨ Engineering Highlights
+<p align="center">
+  <img src="assets/readme/swiss-rule.svg" alt="" width="100%" />
+</p>
 
-* 🚀 **Terminal-First & Git-Push Deploys:** Deploy directly via `aerocloud deploy` or link a GitHub repo (`aerocloud link`) for HMAC-SHA256 verified webhook auto-deploys with zero-downtime container swaps.
-* ⚡ **O(1) Unix-Socket Port Allocator (`daemon/`):** Background Go micro-daemon listening on `/tmp/aerocloud.sock` using a thread-safe 64-bit bitset (`[1000]uint64`) to lease and release container ports in $<0.1\text{ms}$ without SQLite lock contention.
-* 🌐 **High-Throughput Go Reverse Proxy (`proxy/`):** Dual-server Go proxy (`:8080` data plane, `:8081` admin API `POST/DELETE /routes`) backed by an in-memory `sync.RWMutex` routing table hydrated from SQLite on boot.
-* 🐳 **Sovereign Container Sandboxing:** Enforces dedicated `aerocloud-net` bridge isolation, `ReadonlyRootfs`, ephemeral `tmpfs` (`/tmp`), and Linux cgroups caps (`512MB RAM`, `1.0 CPU`).
-* 🔐 **Zero-Trust Security & Secret Vault:**
-  * **Encrypted Env Vars:** Environment secrets encrypted at rest using **AES-256-GCM AEAD**.
-  * **Constant-Time Auth:** `crypto.timingSafeEqual` for API key / bearer verification + GitHub OAuth.
-  * **Ingress Guards:** RFC-1123 subdomain sanitization, 25MB/100MB Zip-Bomb & Zip-Slip checks, IP/user blocklists, and multi-tier rate limiting.
-* 🩺 **Preflight & Self-Healing Rollbacks:** Server startup verifies Docker daemon, Unix socket, and Proxy `:8081` readiness; failed builds or boot crashes automatically release leased ports, delete stale DB/directory state, and purge proxy routes.
+## `04` — CLI Commands
 
----
+| Command | Description |
+| :--- | :--- |
+| `aerocloud auth` | Authenticate with GitHub OAuth |
+| `aerocloud init` | Initialize `aerocloud.json` in the current project |
+| `aerocloud link` | Link a GitHub repository for webhook deploys |
+| `aerocloud deploy` | Package, build, and launch your container |
+| `aerocloud list` | List deployments with port, CPU, memory, and URLs |
+| `aerocloud logs <subdomain>` | Stream container logs |
+| `aerocloud custom-domain <app> <domain>` | Bind a custom domain + `www.` alias |
+| `aerocloud stop <subdomain>` | Stop a running deployment |
+| `aerocloud destroy <subdomain>` | Remove container, route, and DB entry |
 
-## 📊 Reverse Proxy Benchmarks (Autocannon)
+<p align="center">
+  <img src="assets/readme/swiss-rule.svg" alt="" width="100%" />
+</p>
 
-Load-tested at **10,000 requests** and **100 concurrent connections** comparing the legacy SQLite-backed Node.js proxy against the in-memory Go Reverse Proxy:
+## `05` — Benchmarks
+
+Autocannon load test (**10,000 requests**, **100 concurrent connections**) comparing the legacy Node/SQLite proxy against the Go L7 Reverse Proxy (`proxy/`):
 
 | Metric | Legacy Node/SQLite Proxy | Go Reverse Proxy (`proxy/`) | Improvement |
 | :--- | :--- | :--- | :--- |
@@ -54,127 +127,26 @@ Load-tested at **10,000 requests** and **100 concurrent connections** comparing 
 | **Max / Tail Latency** | `222.00 ms` | `31.00 ms` | **-86.0%** |
 | **Latency StdDev** | `9.11 ms` | `3.47 ms` | **-61.9%** |
 
----
+<p align="center">
+  <img src="assets/readme/swiss-rule.svg" alt="" width="100%" />
+</p>
 
-## 🏗️ Architecture & Internals
+## `06` — Install & Self-Host
 
-```text
-[Internet / Browser] ──HTTPS──▶ [Cloudflare Edge] ──(Tunnel)──▶ [cloudflared (--tunnel)]
-                                                                         │
-[Local Client] ────────HTTP────────────────────────────────────▶ [Go Proxy :8080]
-                                                                         ▲
-[Go Port Daemon (/tmp/aerocloud.sock)] ◀─IPC─ [Node Server :3000] ───────┴── (:8081 Admin)
-                                                     │
-                                              [Docker Engine] ──▶ [Sandboxed Containers]
+### CLI (npm)
+
+```bash
+npm install -g aerocloud
+export AEROCLOUD_API_URL=http://localhost:3000
+aerocloud auth
 ```
 
----
+### Server & Data Plane
 
-## 🛠️ Tech Stack & Directory Structure
-
-```text
-aerocloud/
-├── dev.sh               # Single-command orchestrator (Docker guard, orphan cleanup, --tunnel)
-├── cli/                 # Developer Terminal CLI (Commander, Prompts, Archiver)
-├── server/              # TypeScript Control Plane (:3000) (Express, Dockerode, SQLite WAL)
-│   ├── src/config/      # SQLite schemas, Docker socket binding
-│   ├── src/routes/      # Auth, Deploy, Webhook CD, Lifecycle (stop, destroy, logs)
-│   └── src/utils/       # DeployEngine, Daemon IPC client, Security guards, Rate limiters
-├── daemon/              # Go Port Allocator Micro-Daemon (/tmp/aerocloud.sock)
-└── proxy/               # Go Reverse Proxy (:8080 Data Plane, :8081 Admin API)
-```
-
-| Component | Language / Runtime | Core Tech |
-| :--- | :--- | :--- |
-| **CLI** | TypeScript (Node v24+) | `commander`, `prompts`, `archiver`, `chalk` |
-| **Control Plane** | TypeScript (Node v24+) | `express`, `dockerode`, `better-sqlite3` (WAL), `tar`, `multer` |
-| **Port Daemon** | Go 1.22+ | Unix Domain Sockets (`/tmp/aerocloud.sock`), 64-bit Bitset Allocator |
-| **Reverse Proxy** | Go 1.22+ | `net/http/httputil`, `sync.RWMutex`, `go-sqlite3` |
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-* **Node.js** $\ge \text{v24.0.0}$ & **Go** $\ge \text{1.22}$
-* **Docker Desktop** / Docker Engine
-* **Cloudflared** *(optional, for live `*.aerohost.tech` HTTPS tunneling)*
-
-### 1. Installation & Environment Setup
 ```bash
 git clone https://github.com/GoluScriptMage/aerocloud.git
 cd aerocloud
-
-(cd cli && npm install)
-(cd server && npm install)
-```
-
-Create `server/.env`:
-```env
-SERVER_PORT=3000
-GITHUB_CLIENT_ID=your_github_oauth_client_id
-GITHUB_CLIENT_SECRET=your_github_oauth_client_secret
-GITHUB_REDIRECT_URI=http://localhost:3000/auth/github/callback
-WEBHOOK_SECRET=your_webhook_secret
-```
-
-### 2. Single-Command Launch (`dev.sh`)
-Start Docker (auto-launches on macOS if closed), Go Port Daemon, Go Reverse Proxy, and the Control Plane in one command:
-
-```bash
-# Local mode (*.localhost:8080)
 ./dev.sh
-
-# Live HTTPS mode via Cloudflare Tunnel (*.aerohost.tech)
-./dev.sh --tunnel
 ```
 
-*(Press `Ctrl+C` to gracefully stop all background Go processes and clean `/tmp/aerocloud.sock`.)*
-
----
-
-## 💻 CLI Commands Reference
-
-| Command | Usage | Description |
-| :--- | :--- | :--- |
-| `aerocloud auth` | `aerocloud auth` | Authenticates CLI via local HTTP loopback GitHub OAuth. |
-| `aerocloud init` | `aerocloud init` | Generates an `aerocloud.json` project configuration file. |
-| `aerocloud deploy` | `aerocloud deploy` | Bundles, streams build logs, sandboxes, and routes the container. |
-| `aerocloud link` | `aerocloud link` | Interactive GitHub repo selector for webhook auto-deploys. |
-| `aerocloud list` | `aerocloud list` | Lists active deployments with RAM usage, ports, and status. |
-| `aerocloud logs` | `aerocloud logs <name>` | Streams live stdout/stderr logs (`-f` to follow). |
-| `aerocloud stop` | `aerocloud stop <name>` | Gracefully stops the container and releases its leased port. |
-| `aerocloud destroy` | `aerocloud destroy <name>` | Removes container, image, proxy route, and DB record. |
-
----
-
-## ⚙️ Configuration (`aerocloud.json`)
-
-```json
-{
-  "name": "my-portfolio",
-  "publish": ".",
-  "buildCommand": "npm run build",
-  "branch": "main"
-}
-```
-
----
-
-## 🛡️ Security Policy
-
-* Parameterized SQLite prepared statements across all queries.
-* AES-256-GCM encryption for stored environment variables and OAuth tokens.
-* 25MB upload / 100MB decompression ceilings with Zip-Slip path boundary checks.
-* Hard container cgroups limits (`512MB RAM`, `1 CPU`), `ReadonlyRootfs`, and `aerocloud-net` isolation.
-* RFC-1123 DNS subdomain validation (`/^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/`).
-
----
-
-## 📄 License
-
-Distributed under the **ISC License**. See `LICENSE` for more information.
-
----
-
-*Crafted from first principles by Chitranshu (Golu) Dhakad.*
+Full Linux/macOS self-hosting, `.env`, and Cloudflare Tunnel guide: [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md)

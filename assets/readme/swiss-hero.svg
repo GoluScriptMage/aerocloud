@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="AeroCloud — Terminal-first self-hosted PaaS">
+  <rect width="1200" height="320" rx="12" fill="#101010" />
+  <rect x="0" y="0" width="12" height="320" rx="4" fill="#e0432b" />
+  <g stroke="#222222" stroke-width="1">
+    <line x1="60" y1="0" x2="60" y2="320" />
+    <line x1="600" y1="0" x2="600" y2="320" />
+    <line x1="1140" y1="0" x2="1140" y2="320" />
+    <line x1="12" y1="84" x2="1200" y2="84" />
+    <line x1="12" y1="236" x2="1200" y2="236" />
+  </g>
+  <text x="60" y="54" fill="#8c8b86" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" letter-spacing="3">SELF-HOSTED PAAS · GO + TYPESCRIPT + DOCKER</text>
+  <text x="60" y="168" fill="#f2f1ed" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="68" font-weight="800" letter-spacing="-2">AeroCloud</text>
+  <text x="62" y="210" fill="#c7c5be" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="400">Deploy containers, stream logs, and route custom domains from your terminal.</text>
+  <rect x="60" y="258" width="196" height="34" rx="4" fill="#1b1b1b" stroke="#333333" />
+  <text x="76" y="280" fill="#e0432b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700">$</text>
+  <text x="94" y="280" fill="#f2f1ed" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14">npm i -g aerocloud</text>
+  <text x="1140" y="280" text-anchor="end" fill="#8c8b86" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14">O(1) PORT DAEMON · L7 GO PROXY</text>
+</svg>
