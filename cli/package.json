@@ -1,6 +1,6 @@
 {
   "name": "aerocloud",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "description": "Self-hosted PaaS CLI — deploy containers, stream logs, link GitHub repos, and bind custom domains on your own Linux/Docker server.",
   "main": "dist/index.js",
   "scripts": {
@@ -12,7 +12,7 @@
     "dev": "tsx src/index.ts"
   },
   "bin": {
-    "aerocloud": "./dist/index.js"
+    "aerocloud": "dist/index.js"
   },
   "files": [
     "dist",
@@ -23,7 +23,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/GoluScriptMage/aerocloud.git",
+    "url": "git+https://github.com/GoluScriptMage/aerocloud.git",
     "directory": "cli"
   },
   "keywords": [
